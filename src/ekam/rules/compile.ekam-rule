@@ -226,6 +226,13 @@ case $OUTPUT in
     ;;
 esac
 
+if [ "$IS_TEST" = no ] && grep -q '^_ZN9benchmark' $DEPFILE && \
+    ! echo " ${LIBS:-} " | grep -q 'benchmark'; then
+  # Google Benchmark sources define main(), but linking them requires libbenchmark. If the user
+  # has not opted in via LIBS, don't advertise their symbols as normal executable entry points.
+  IS_TEST=yes
+fi
+
 if [ "$IS_TEST" = no ]; then
   # Tell Ekam about the symbols provided by this file. But not for tests, because we don't want
   # other things to accidentally link against tests.

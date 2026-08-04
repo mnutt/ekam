@@ -78,6 +78,7 @@ private:
 
   private:
     OwnedPtrMap<File*, File, File::HashFunc, File::EqualFunc> deps;
+    bool hasFilesystemDiskGenericTest = false;
   };
 
   static const Tag GTEST_MAIN;
@@ -109,9 +110,19 @@ void LinkAction::DepsSet::addObject(BuildContext* context, File* objectFile) {
     return;
   }
 
+  if (hasFilesystemDiskGenericTest && objectFile->basename() == "filesystem-disk-unix.o") {
+    // filesystem-disk-generic-test.c++ intentionally includes filesystem-disk-unix.c++ after
+    // undefining platform feature macros, so linking the normal Unix object too is a duplicate.
+    return;
+  }
+
   OwnedPtr<File> ptr = objectFile->clone();
   File* rawptr = ptr.get();  // cannot inline due to undefined evaluation order
   deps.add(rawptr, ptr.release());
+
+  if (objectFile->basename() == "filesystem-disk-generic-test.o") {
+    hasFilesystemDiskGenericTest = true;
+  }
 
   OwnedPtr<File> depsFile = getDepsFile(objectFile);
   if (depsFile->exists()) {

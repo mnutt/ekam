@@ -26,6 +26,10 @@
 
 namespace ekam {
 
+static std::string toStdString(capnp::Text::Reader text) {
+  return std::string(text.cStr(), text.size());
+}
+
 void dump(proto::TaskUpdate::Reader message) {
   using std::cerr;
   using std::cout;
@@ -128,17 +132,17 @@ int main(int argc, char* argv[]) {
       tasks.erase(message.getId());
     } else if (Dashboard::Task* task = tasks.get(message.getId())) {
       if (message.hasLog()) {
-        task->addOutput(message.getLog());
+        task->addOutput(toStdString(message.getLog()));
       }
       if (message.getState() != proto::TaskUpdate::State::UNCHANGED) {
         task->setState(toDashboardState(message.getState()));
       }
     } else {
       OwnedPtr<Dashboard::Task> newTask = dashboard.beginTask(
-          message.getVerb(), message.getNoun(),
+          toStdString(message.getVerb()), toStdString(message.getNoun()),
           message.getSilent() ? Dashboard::SILENT : Dashboard::NORMAL);
       if (message.hasLog()) {
-        newTask->addOutput(message.getLog());
+        newTask->addOutput(toStdString(message.getLog()));
       }
       if (message.getState() != proto::TaskUpdate::State::UNCHANGED &&
           message.getState() != proto::TaskUpdate::State::PENDING) {

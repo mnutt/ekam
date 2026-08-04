@@ -21,9 +21,6 @@ public:
                     kj::Own<kj::AsyncOutputStream> output)
       : input(kj::mv(input)), output(kj::mv(output)) {}
 
-  kj::Promise<size_t> read(void* buffer, size_t minBytes, size_t maxBytes) override {
-    return input->read(buffer, minBytes, maxBytes);
-  }
   kj::Promise<size_t> tryRead(void* buffer, size_t minBytes, size_t maxBytes) override {
     return input->tryRead(buffer, minBytes, maxBytes);
   }
@@ -35,8 +32,8 @@ public:
     return input->pumpTo(output, amount);
   }
 
-  kj::Promise<void> write(const void* buffer, size_t size) override {
-    return output->write(buffer, size);
+  kj::Promise<void> write(kj::ArrayPtr<const kj::byte> buffer) override {
+    return output->write(buffer);
   }
   kj::Promise<void> write(kj::ArrayPtr<const kj::ArrayPtr<const kj::byte>> pieces) override {
     return output->write(pieces);

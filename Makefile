@@ -34,14 +34,14 @@ all: bin/ekam
 bin/ekam: bin/ekam-bootstrap | deps
 	$(call color,building ekam with ekam)
 	@rm -f bin/ekam
-	@CXX="$(CXX)" CXXFLAGS="-std=c++14 $(CXXFLAGS) -pthread" LIBS="-pthread" bin/ekam-bootstrap -j$(PARALLEL)
+	@CXX="$(CXX)" CXXFLAGS="-std=c++23 $(CXXFLAGS) -pthread" LIBS="-pthread" bin/ekam-bootstrap -j$(PARALLEL)
 	@test -e bin/ekam && printf "=====================================================\nSUCCESS\nOutput is at bin/ekam\n=====================================================\n"
 
 # NOTE: Needs a full install of Ekam instead of the bootstrap so that LSP is available.
 # To avoid recompiling 3 times, this requires the user to have Ekam already installed.
 continuous:
 	$(call color,building ekam with ekam continuously)
-	@CXX="$(CXX)" CXXFLAGS="-std=c++14 $(CXXFLAGS) -pthread" LIBS="-pthread" $(EKAM) -j$(PARALLEL) -n :41315 -c
+	@CXX="$(CXX)" CXXFLAGS="-std=c++23 $(CXXFLAGS) -pthread" LIBS="-pthread" $(EKAM) -j$(PARALLEL) -n :41315 -c
 
 setup-vscode: vscode/vscode-ekam-0.2.0.vsix
 	code --install-extension $<
@@ -70,12 +70,12 @@ OBJECTS=$(addprefix $(OBJ_DIR)/, $(SOURCES:.cpp=.o))
 $(OBJ_DIR)/%.o: src/%.cpp $(HEADERS)
 	@echo $(HEADERS)
 	@mkdir -p $(@D)
-	$(CXX) -Isrc -fPIC -std=c++14 -pthread -o $@ -c $<
+	$(CXX) -Isrc -fPIC -std=c++23 -pthread -o $@ -c $<
 
 bin/ekam-bootstrap: $(OBJECTS)
 	$(call color,compiling bootstrap ekam)
 	@mkdir -p bin
-	$(CXX) -Isrc -std=c++14 -pthread $(OBJECTS) -o $@
+	$(CXX) -Isrc -std=c++23 -pthread $(OBJECTS) -o $@
 
 clean:
 	rm -rf bin lib tmp $(OBJ_DIR)

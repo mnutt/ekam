@@ -61,8 +61,8 @@ ProtoDashboard::TaskImpl::TaskImpl(int id, const std::string& verb, const std::s
   proto::TaskUpdate::Builder update = message.getRoot<proto::TaskUpdate>();
   update.setId(id);
   update.setState(proto::TaskUpdate::State::PENDING);
-  update.setVerb(verb);
-  update.setNoun(noun);
+  update.setVerb(verb.c_str());
+  update.setNoun(noun.c_str());
   update.setSilent(silence == SILENT);
   output->write(message.getSegmentsForOutput());
 }
@@ -87,7 +87,7 @@ void ProtoDashboard::TaskImpl::addOutput(const std::string& text) {
   capnp::MallocMessageBuilder message;
   proto::TaskUpdate::Builder update = message.getRoot<proto::TaskUpdate>();
   update.setId(id);
-  update.setLog(text);
+  update.setLog(text.c_str());
   output->write(message.getSegmentsForOutput());
 }
 
