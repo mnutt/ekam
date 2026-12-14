@@ -37,8 +37,12 @@ for TARGET in ${CROSS_TARGETS:-}; do
   fi
 done
 
-if grep -q EKAM_TEST_DISABLE_INTERCEPTOR "$TEST_PROG"; then
-  # Test requested no interceptor.
+case " ${EKAM_TEST_DISABLE_INTERCEPTOR:-} " in
+  *" $1 "*) disable_interceptor=yes ;;
+  *) disable_interceptor=no ;;
+esac
+if test "$disable_interceptor" = yes || grep -q EKAM_TEST_DISABLE_INTERCEPTOR "$TEST_PROG"; then
+  # The project or the test requested no interceptor.
   INTERCEPTOR=
 else
   echo findProvider "$INTERCEPTOR_TAG"

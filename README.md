@@ -176,6 +176,11 @@ In order for Google Test or KJ test integration to work, the respective test fra
 
 Note that tests are run with `intercept.so` injected, which has implications if your test does any filesystem access. See the explanation of `intercept.so` later in this document.
 
+For tests that spawn concurrent subprocesses and need no file dependencies,
+set `EKAM_TEST_DISABLE_INTERCEPTOR` to a space-separated list of exact test
+paths relative to the build tree, e.g. `lib/foo-test lib/bar-test`.
+Ekam still runs these tests but cannot discover their file inputs.
+
 ### Dependencies
 
 If your project depends on other projects, and you want to build those other projects as part of your own build (rather than require the user to install the libraries on their system), you should follow the pattern that Ekam itself does.
