@@ -48,6 +48,14 @@ Note that Ekam looks for a directory called `src` within the current directory, 
 
 Ekam places its output in siblings of `src` called `tmp` (for intermediate files), `bin` (for output binaries), `lib` (for output libraries, although currently Ekam doesn't support building libraries), etc.  These are intended to model Unix directory tree conventions.
 
+## Excluding sources
+
+Use `-x` to exclude files or whole directories from source discovery. Patterns match paths
+relative to `src/` in both one-shot and continuous builds. Quote globs so the shell leaves
+them intact. Wildcards match within one path component.
+
+    ekam -x 'lib/*-bench.c++' -x vendor/examples -x vendor/check.ekam-rule
+
 ## Continuous Building
 
 If you invoke Ekam with the `-c` option, it will watch the source tree for changes and rebuild derived files as needed.  In this way, you can simply leave Ekam running while you work on your code, and get information about errors almost immediately on saving.

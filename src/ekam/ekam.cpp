@@ -24,6 +24,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <termios.h>
@@ -100,7 +101,7 @@ public:
 
 void usage(const char* command, FILE* out) {
   fprintf(out,
-    "usage: %s [-hvc] [-j <jobcount>] [-n [<addr>]:<port>] [-l <count>]\n"
+    "usage: %s [-hvc] [-j <jobcount>] [-n [<addr>]:<port>] [-l <count>] [-x <glob>]...\n"
     "\n"
     "Build code with Ekam. See https://github.io/sandstorm-io/ekam for details.\n"
     "\n"
@@ -119,6 +120,8 @@ void usage(const char* command, FILE* out) {
     "                to see more of a particular error log. NOTE: If you just\n"
     "                need a one-off, you can use `ekam-client` rather than\n"
     "                restarting Ekam.\n"
+    "  -x <glob>     Exclude matching files or directories relative to src/.\n"
+    "                Repeat for multiple patterns. Wildcards do not match '/'.\n"
     "  -h            See this help\n"
     "  -v            Show debug logs.\n",
     command);
@@ -219,11 +222,26 @@ public:
   }
 };
 
+// Match the path as it appears under src/, including when it crosses a symlink.
+struct SourceExclusions {
+  std::vector<std::string> patterns;
+
+  bool matches(File* file) const {
+    if (patterns.empty()) return false;
+    std::string name = file->canonicalName();
+    for (const auto& pattern: patterns) {
+      if (fnmatch(pattern.c_str(), name.c_str(), FNM_PATHNAME) == 0) return true;
+    }
+    return false;
+  }
+};
+
 class DirectoryWatcher : public Watcher {
   typedef OwnedPtrMap<File*, Watcher, File::HashFunc, File::EqualFunc> ChildMap;
 public:
-  DirectoryWatcher(OwnedPtr<File> file, EventManager* eventManager, Driver* driver)
-      : Watcher(file.release(), eventManager, driver, true) {}
+  DirectoryWatcher(OwnedPtr<File> file, EventManager* eventManager, Driver* driver,
+                   const SourceExclusions& exclusions)
+      : Watcher(file.release(), eventManager, driver, true), exclusions(exclusions) {}
   ~DirectoryWatcher() {}
 
   // implements FileChangeCallback -------------------------------------------------------
@@ -248,6 +266,7 @@ public:
     // Build new child list, copying over child watchers where possible.
     for (int i = 0; i < list.size(); i++) {
       OwnedPtr<File> childFile = list.release(i);
+      if (exclusions.matches(childFile.get())) continue;
 
       OwnedPtr<Watcher> child;
       bool childIsDirectory = childFile->isDirectory();
@@ -278,7 +297,7 @@ public:
       if (!children.release(childFile.get(), &child) ||
           child->isDeleted() || child->isDirectory != childIsDirectory) {
         if (childIsDirectory) {
-          child = newOwned<DirectoryWatcher>(childFile.release(), eventManager, driver);
+          child = newOwned<DirectoryWatcher>(childFile.release(), eventManager, driver, exclusions);
         } else {
           child = newOwned<FileWatcher>(childFile.release(), eventManager, driver);
         }
@@ -328,6 +347,7 @@ public:
   }
 
 private:
+  const SourceExclusions& exclusions;
   ChildMap children;
 };
 
@@ -411,7 +431,7 @@ private:
 
 // =======================================================================================
 
-void scanSourceTree(File* src, Driver* driver) {
+void scanSourceTree(File* src, Driver* driver, const SourceExclusions& exclusions) {
   OwnedPtrVector<File> fileQueue;
 
   {
@@ -425,7 +445,8 @@ void scanSourceTree(File* src, Driver* driver) {
       OwnedPtrVector<File> list;
       current->list(list.appender());
       for (int i = 0; i < list.size(); i++) {
-        fileQueue.add(list.release(i));
+        OwnedPtr<File> child = list.release(i);
+        if (!exclusions.matches(child.get())) fileQueue.add(child.release());
       }
     }
 
@@ -469,9 +490,10 @@ int main(int argc, char* argv[]) {
   int maxConcurrentActions = 1;
   bool continuous = false;
   std::string networkDashboardAddress;
+  SourceExclusions exclusions;
 
   while (true) {
-    int opt = getopt(argc, argv, "chvj:n:l:");
+    int opt = getopt(argc, argv, "chvj:n:l:x:");
     if (opt == -1) break;
 
     switch (opt) {
@@ -495,6 +517,9 @@ int main(int argc, char* argv[]) {
         break;
       case 'n':
         networkDashboardAddress = optarg;
+        break;
+      case 'x':
+        exclusions.patterns.emplace_back(optarg);
         break;
       case 'l': {
         char* endptr;
@@ -565,10 +590,10 @@ int main(int argc, char* argv[]) {
 
   OwnedPtr<DirectoryWatcher> rootWatcher;
   if (continuous) {
-    rootWatcher = newOwned<DirectoryWatcher>(src.clone(), eventManager.get(), &driver);
+    rootWatcher = newOwned<DirectoryWatcher>(src.clone(), eventManager.get(), &driver, exclusions);
     rootWatcher->modified();
   } else {
-    scanSourceTree(&src, &driver);
+    scanSourceTree(&src, &driver, exclusions);
   }
   eventManager->loop();
 
